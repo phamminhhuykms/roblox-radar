@@ -84,20 +84,21 @@ function analyze(g: Game): { proj: number; pbo: number } {
   const eff = Math.max(Math.min(slope, SLOPE_CAP), -0.05);
   const fav = g.favorites / Math.max(g.visits, 1);
   const eng = 1 + 0.5 * Math.max(fav - 0.05, 0) * 4 + 0.2 * Math.max(g.avg_session_min - 15, 0) / 20;
-  // (1) Projection with growth horizon.
-  let proj = g.visits;
-  for (let t = 1; t <= 30; t++) proj += level * Math.exp(eff * Math.min(t, HORIZON));
-  proj *= eng;
-  // (2) Analytic breakout probability from slope uncertainty.
-  let se = slopeStdErr(ys);
-  if (nz.length <= 4) se = Math.max(se, 0.10);
-  se = Math.max(se, 0.03);
+  // Projected 30-day total at a given slope. The point projection reuses
+  // this one helper instead of duplicating the same 30-day sum.
   const totalAt = (b: number): number => {
     const bb = Math.max(Math.min(b, SLOPE_CAP), -0.05);
     let tot = g.visits;
     for (let t = 1; t <= 30; t++) tot += level * Math.exp(bb * Math.min(t, HORIZON));
     return tot * eng;
   };
+  // (1) Projection with growth horizon. eff is already clamped to the same
+  // range totalAt() clamps to, so totalAt(eff) is exactly the old sum.
+  const proj = totalAt(eff);
+  // (2) Analytic breakout probability from slope uncertainty.
+  let se = slopeStdErr(ys);
+  if (nz.length <= 4) se = Math.max(se, 0.10);
+  se = Math.max(se, 0.03);
   let pbo: number;
   if (totalAt(SLOPE_CAP) < TARGET) pbo = 0;
   else if (totalAt(-0.05) >= TARGET) pbo = 1;
