@@ -72,6 +72,8 @@ const TARGET = 100000;
 function analyze(g: Game): { proj: number; pbo: number } {
   const dv = g.daily_visits;
   const n = dv.length;
+  // Note: days_since_release === 0 yields an empty post window, so a game
+  // released today scores proj = visits, pbo = 0 (no post-release history).
   const post = g.days_since_release < n ? dv.slice(n - g.days_since_release) : dv;
   const nz = post.filter((x) => x > 0);
   if (nz.length === 0) return { proj: g.visits, pbo: 0 };
@@ -126,6 +128,8 @@ function run(): string[] {
   const games = snap.games;
   // Platform drift: mean total daily visits, last 3 days vs first 3 days.
   const days = games[0]?.daily_visits.length ?? 14;
+  // tot(d) is safe for out-of-range d (negative or past the end): the lookup
+  // yields undefined and `?? 0` counts it as zero visits.
   const tot = (d: number) => games.reduce((s, g) => s + (g.daily_visits[d] ?? 0), 0);
   const first3 = (tot(0) + tot(1) + tot(2)) / 3;
   const last3 = (tot(days - 3) + tot(days - 2) + tot(days - 1)) / 3;
